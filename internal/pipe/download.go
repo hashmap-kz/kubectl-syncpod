@@ -9,10 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/hashmap-kz/kubectl-syncpod/internal/dto"
-
 	"github.com/hashmap-kz/kubectl-syncpod/internal/clients"
-
+	"github.com/hashmap-kz/kubectl-syncpod/internal/dto"
 	"github.com/pkg/sftp"
 )
 
@@ -57,6 +55,42 @@ func Download(ctx context.Context, opts *dto.JobOpts) error {
 	return err
 }
 
+func resolveDownloadEntry(client *sftp.Client, walkPath string, info os.FileInfo) (isDir, skip bool) {
+	if info.Mode()&os.ModeSymlink != 0 {
+		targetInfo, statErr := client.Stat(walkPath)
+		if statErr != nil {
+			slog.Warn("skipping broken symlink",
+				slog.String("remote", walkPath),
+				slog.Any("err", statErr),
+			)
+			return false, true
+		}
+		if targetInfo.IsDir() {
+			slog.Warn("skipping symlink to directory",
+				slog.String("remote", walkPath),
+			)
+			return false, true
+		}
+		if !targetInfo.Mode().IsRegular() {
+			slog.Warn("skipping symlink to non-regular file",
+				slog.String("remote", walkPath),
+				slog.String("mode", targetInfo.Mode().String()),
+			)
+			return false, true
+		}
+		return false, false
+	}
+
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		slog.Warn("skipping non-regular file",
+			slog.String("remote", walkPath),
+			slog.String("mode", info.Mode().String()),
+		)
+		return false, true
+	}
+	return info.IsDir(), false
+}
+
 func getFilesToDownload(client *sftp.Client, remotePath, localPath string) ([]dto.WorkerJob, error) {
 	var jobs []dto.WorkerJob
 	walker := client.Walk(remotePath)
@@ -64,15 +98,21 @@ func getFilesToDownload(client *sftp.Client, remotePath, localPath string) ([]dt
 		if err := walker.Err(); err != nil {
 			return nil, err
 		}
-		relPath, err := filepath.Rel(remotePath, walker.Path())
+		walkPath := walker.Path()
+		isDir, skip := resolveDownloadEntry(client, walkPath, walker.Stat())
+		if skip {
+			continue
+		}
+
+		relPath, err := filepath.Rel(remotePath, walkPath)
 		if err != nil {
 			return nil, err
 		}
 		localFilePath := filepath.Join(localPath, relPath)
 		jobs = append(jobs, dto.WorkerJob{
-			RemotePath: walker.Path(),
+			RemotePath: walkPath,
 			LocalPath:  localFilePath,
-			IsDir:      walker.Stat().IsDir(),
+			IsDir:      isDir,
 		})
 	}
 	return jobs, nil
