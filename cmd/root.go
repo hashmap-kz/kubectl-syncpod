@@ -16,7 +16,8 @@ func NewRootCmd(ctx context.Context, streams genericiooptions.IOStreams) *cobra.
 	logOpts := logger.Opts{}
 
 	rootCmd := &cobra.Command{
-		Use:          "kubectl syncpod",
+		Use:          "syncpod",
+		Annotations:  map[string]string{cobra.CommandDisplayNameAnnotation: "kubectl syncpod"},
 		Short:        "Download/Upload files from a PVC via temporary pod",
 		SilenceUsage: true,
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
@@ -25,10 +26,8 @@ func NewRootCmd(ctx context.Context, streams genericiooptions.IOStreams) *cobra.
 	}
 
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
-	rootCmd.SetHelpCommand(&cobra.Command{
-		Use:    "no-help",
-		Hidden: true,
-	})
+	rootCmd.SetOut(streams.Out)
+	rootCmd.SetErr(streams.ErrOut)
 
 	rootCmd.PersistentFlags().AddGoFlagSet(flag.CommandLine)
 	cfg.AddFlags(rootCmd.PersistentFlags())

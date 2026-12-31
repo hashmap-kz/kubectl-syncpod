@@ -17,7 +17,7 @@ func newDownloadSTSCmd(ctx context.Context, cfg *genericclioptions.ConfigFlags, 
 	downloadSTSOptions := dto.DownloadSTSOpts{}
 
 	cmd := &cobra.Command{
-		Use:   "download-sts",
+		Use:   "download-sts <statefulset>",
 		Short: "Download all PVC-backed volumes of a StatefulSet",
 		Long: `
 Examples:

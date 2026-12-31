@@ -17,7 +17,7 @@ func newUploadSTSCmd(ctx context.Context, cfg *genericclioptions.ConfigFlags, _ 
 	uploadSTSOptions := dto.UploadSTSOpts{}
 
 	cmd := &cobra.Command{
-		Use:   "upload-sts",
+		Use:   "upload-sts <statefulset>",
 		Short: "Upload a StatefulSet-shaped backup into all PVC-backed volumes",
 		Long: `
 Examples:
